@@ -561,6 +561,62 @@ def test_watch_ends_a_pulse_before_the_tag_leaves_the_image():
     assert cut, "a pulse should have been cut short"
 
 
+def test_watch_lets_a_pulse_that_starts_near_the_edge_move_the_tag_away():
+    # On the robot: the tag started 13 px from the edge (inside the watch band), and every pulse, even one
+    # taking the tag away from the edge, was cut at its first frame, so the base never moved.
+    class Margins:
+        def __init__(self, margins):
+            self.margins = list(margins)
+            self.last_tag_margin_px = self.margins[0]
+            self.t = 0.0
+
+        def get_table_pose_error(self):
+            self.t += 1.0
+            self.last_tag_margin_px = self.margins.pop(0)
+            return TablePoseError(0.0, 0.0, 0.0, self.t, True)
+
+    def frames_until_stop(margins):
+        est = Margins(margins)
+        align = AlignToTable(SimWorld(x=-0.36), est, AlignConfig())
+        align._events = []
+        watch = align._watch()
+        for n in range(len(est.margins)):
+            if not watch():
+                return n + 1
+        return None
+
+    assert frames_until_stop([5.0, 6.0, 9.0, 15.0, 30.0]) is None  # moving away from the edge
+    assert frames_until_stop([5.0, 4.5, 5.5, 4.0]) is None  # noise only
+    assert frames_until_stop([5.0, 4.0, 2.0]) == 3  # getting closer to the edge
+    assert frames_until_stop([40.0, 20.0, 9.0]) == 3  # entering the band from outside
+
+
+@pytest.mark.parametrize(
+    ("now", "predicted", "allowed"),
+    [
+        (59 / 2, 55 / 2, True),  # on the robot (1280 px): the last heading turn lost 4 px of 59 and was refused
+        (29.0, 23.0, False),  # more than view_slack_px closer
+        (18.0, 14.0, False),  # inside view_floor_px
+        (10.0, 11.0, True),  # already inside the floor: may move away from the edge
+        (10.0, 9.0, False),  # ... but not closer
+    ],
+)
+def test_view_plan_lets_a_tag_near_the_edge_come_a_little_closer(now, predicted, allowed):
+    class Predict:
+        last_fit_T_base_tag = None
+
+        def predict_tag_margin(self, dx, dy, dyaw):
+            return now if (dx, dy, dyaw) == (0.0, 0.0, 0.0) else predicted
+
+    align = AlignToTable(SimWorld(x=-0.36), Predict(), AlignConfig())
+    align._events = []
+    if allowed:
+        assert align._plan_in_view((0.0, 0.0, 5.0), 0.3, look_at=False) == ((0.0, 0.0, 5.0), 0.3)
+    else:
+        with pytest.raises(Exception, match="image edge"):
+            align._plan_in_view((0.0, 0.0, 5.0), 0.3, look_at=False)
+
+
 class FlakyWorld(ViewWorld):
     """The tag cannot be detected after the n-th move until the base moves again (or ever, if sticky)."""
 

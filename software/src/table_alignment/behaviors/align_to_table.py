@@ -75,6 +75,9 @@ _ALIGN_STATE = {
 }
 
 
+# Corner jitter (px at 640 wide) allowed before a tag that starts a pulse near the edge counts as getting closer.
+WATCH_NOISE_PX = 2.0
+
 @dataclass(frozen=True)
 class AxisConfig:
     tolerance: float
@@ -169,6 +172,12 @@ class AlignConfig:
     # The two margins are for a 640 px wide image, and scale with its width (margin_scale), so they stay the
     # same fraction of the view at any resolution.
     view_margin_px: float = 30.0
+    # A tag already inside view_margin_px may come at most view_slack_px closer to the edge per pulse, and
+    # never inside view_floor_px. Without the slack, a few pixels of predicted movement block the last
+    # correction when the target pose itself has the tag near the edge. A tag already inside view_floor_px may
+    # not come any closer.
+    view_slack_px: float = 5.0
+    view_floor_px: float = 15.0
     view_overshoot: float = 1.3
     watch_margin_px: float = 10.0
     watch_misses: int = 3
@@ -880,13 +889,17 @@ class AlignToTable:
         full_length_only: bool = False,
     ) -> tuple[tuple[float, float, float], float]:
         """``command`` / ``duration``, or a variant of it, whose path keeps the tag view_margin_px inside the
-        image - or, if the tag is already closer to the edge than that, never brings it closer than it is now.
+        image - or, if the tag is already closer to the edge than that, brings it at most view_slack_px closer
+        than it is now and never inside view_floor_px (nor any closer, if it is already inside it).
         Raises _ViewBlockedError if none does; unchanged when the view cannot be predicted."""
         margin = self._predicted_margin(command, duration)
         if margin is None:
             return command, duration
         now = self.estimator.predict_tag_margin(0.0, 0.0, 0.0)
-        required = min(self.config.view_margin_px * self._margin_scale, now) - 1e-6
+        cfg, scale = self.config, self._margin_scale
+        required = min(
+            cfg.view_margin_px * scale, max(now - cfg.view_slack_px * scale, min(now, cfg.view_floor_px * scale))
+        ) - 1e-6
         if margin >= required:
             return command, duration
         commands = [command]
@@ -908,9 +921,18 @@ class AlignToTable:
         raise _ViewBlockedError(f"tag would come within {margin:.0f}px of the image edge")
 
     def _watch(self) -> Callable[[], bool]:
-        """Mid-pulse check: False (end the pulse now) when the tag nears the border or keeps going missing."""
+        """Mid-pulse check: False (end the pulse now) when the tag nears the border or keeps going missing.
+
+        A tag already inside the border band when the pulse starts may stay there: the pulse ends only once it
+        gets closer to the edge than it started (by more than detection noise), so a pulse that moves it away
+        from the edge is not cut short at once.
+        """
         cfg = self.config
         state = {"misses": 0, "last_ts": None}
+        limit = cfg.watch_margin_px * self._margin_scale
+        start = getattr(self.estimator, "last_tag_margin_px", None)
+        if start is not None and start < limit:
+            limit = start - WATCH_NOISE_PX * self._margin_scale
 
         def watch() -> bool:
             err = self.estimator.get_table_pose_error()
@@ -925,7 +947,7 @@ class AlignToTable:
                     return False
                 return True
             state["misses"] = 0
-            if margin < cfg.watch_margin_px * self._margin_scale:
+            if margin < limit:
                 self._event("watch_stop", reason=f"tag {margin:.0f}px from the image edge")
                 return False
             return True
