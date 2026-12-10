@@ -103,7 +103,7 @@ class AlignConfig:
     samples_per_measurement: int = 3
     measurement_timeout_s: float = 2.0
     verify_consecutive: int = 3
-    max_steps: int = 50
+    max_steps: int = 100
     timeout_s: float = 120.0
     # Net commanded travel allowed in the heading/lateral/distance stages (search and orbit not counted):
     # sqrt(x^2 + y^2) of the signed forward and sideways totals, and the signed rotation total.

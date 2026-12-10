@@ -89,7 +89,7 @@ These don't depend on the gains:
 | --- | --- |
 | Net travel in the ALIGN stages | 0.60 m and 60° |
 | Overshoot past the taught distance | at most 3 cm |
-| Steps per run | 50 |
+| Steps per run | 100 |
 | Run time | 120 s |
 
 The run faults, and the base stops, when:
