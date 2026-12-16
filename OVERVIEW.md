@@ -183,12 +183,21 @@ Files written under `outputs/table_alignment/` in the folder you run from (`soft
 
 ## Status
 
-- Ported from AlohaMini, where it ran on the robot. On XLeRobot only the simulated tests have run; nothing has run
-  on the hardware yet.
-- Not yet checked on XLeRobot:
-  - the wheel signs (README step 1);
-  - whether short pulses move the cart at all: raise `--min-linear-speed` and `--min-heading-speed` if they don't;
-  - the head tolerance.
+- Ported from AlohaMini, where it ran on the robot. Brought up on the XLeRobot at the DGX between 2026-11-18 and
+  2026-12-15: fixed Orbbec Femto Bolt (`--no-head`), 13 cm tag cube, default minimum speeds, `--retries 3`.
+  Trial logs are in `software/examples/table_alignment/outputs/table_alignment/logs`; tabulate them with
+  `align_report.py`.
+- Checked on the XLeRobot: the wheel signs, and that the default minimum speeds move the cart.
+- **Straight table edge** (41 trials, 2026-12-10 to 12-15): 18 reached BASE_READY. In the last sessions (12-14 and
+  12-15) all 5 start poses, up to 30 cm off and well turned away, ended aligned, but most needed 1 to 3 retries.
+  Final error: distance worst 1.6 cm, lateral worst 1.6 cm, heading worst 1.6 deg. Median 43 pulses, 37 s.
+  Faults before a successful retry:
+  - `tag not found after rotating 360 deg`: no cube tag seen during the search (10);
+  - `workspace limit`, at about +-61 deg of heading, from starts with a large heading error (5);
+  - `tag still not visible after reversing the last pulse` (2).
+- **Round table** (`--table-radius 0.3`, 65 trials on 2026-12-10): 2 reached BASE_READY. Most fault before moving
+  because the radial move or orbit would take the tag out of view (38). Treat the orbit as not working on XLeRobot.
+- Not yet checked on XLeRobot: the head motors and head tolerance, and the RealSense.
 - Known open issue, from AlohaMini: one trial start ("spot 6") stalled in the RADIAL move. It hasn't been diagnosed.
 - **Copies:** the code is copied from `lerobot_alohamini`, not shared with it. A fix made in one repo has to be
   made in the other by hand. Synced up to AlohaMini commit `3b738b77`.

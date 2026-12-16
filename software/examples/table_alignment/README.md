@@ -5,7 +5,9 @@ each end in a verified stop. Ported from AlohaMini. The code is in `software/src
 
 How it works, the code layout, host-PC notes and troubleshooting: [OVERVIEW.md](../../../OVERVIEW.md).
 
-**Not yet run on an XLeRobot.** The steps below are also the bring-up: do them in order, and don't skip the sign check.
+Runs on the XLeRobot at the DGX with a fixed Orbbec camera (`--no-head`) and a tag cube. It has not been run with
+the head motors or a RealSense yet. On a new setup the steps below are also the bring-up: do them in order, and
+don't skip the sign check. Results so far are in [OVERVIEW.md](../../../OVERVIEW.md#status).
 
 Software stopping is not an emergency stop. Keep a hand on the base power whenever it is on.
 
@@ -131,10 +133,8 @@ worth finding: check the fault reasons with `align_report.py`.
 
 ## Tuning
 
-Set on AlohaMini and not yet checked here:
-
-- `--min-linear-speed` (0.01 m/s) and `--min-heading-speed` (3 deg/s). Raise them if small corrections do nothing.
-  The base has weaker motors than AlohaMini's and drags a cart. If alignment faults with an error that does not
-  shrink, try this first.
-- Head tolerance: 6 ticks (about 0.5 deg), `DEFAULT_TOLERANCE_TICKS` in `head.py`. Raise it only if the head
-  holds still but the check still faults.
+- `--min-linear-speed` (0.01 m/s) and `--min-heading-speed` (3 deg/s). The defaults converged on the XLeRobot at
+  the DGX. Raise them if small corrections do nothing: if alignment faults with an error that does not shrink, try
+  this first.
+- Head tolerance: 6 ticks (about 0.5 deg), `DEFAULT_TOLERANCE_TICKS` in `head.py`. Set on AlohaMini and not yet
+  checked here. Raise it only if the head holds still but the check still faults.
